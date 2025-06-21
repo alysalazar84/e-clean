@@ -1,4 +1,4 @@
-// src/pages/Home.js
+// src/pages/Home.js Esta Pagina esta armonizada con la pagina trabalhadores para que se vean practicamente igual.
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button, Box, Typography, Container, CssBaseline, CircularProgress, Backdrop, Snackbar, Alert } from '@mui/material';
 import { ThemeProvider, useTheme } from '@mui/material/styles'; // Importar useTheme
