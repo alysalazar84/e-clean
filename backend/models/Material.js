@@ -1,7 +1,5 @@
-// backend/models/Material.js
 const { DataTypes } = require('sequelize');
 
-// Exporta una función que recibe la instancia de Sequelize
 module.exports = (sequelizeInstance) => {
   const Material = sequelizeInstance.define('Material', {
     id_material: {
@@ -9,21 +7,34 @@ module.exports = (sequelizeInstance) => {
       primaryKey: true,
       autoIncrement: true,
       allowNull: false,
-      field: 'id_material' // Mapea a la columna en la DB
+      field: 'id_material'
     },
     nome: {
       type: DataTypes.STRING(255),
       allowNull: false,
-      field: 'nome'
+      field: 'nome',
+      validate: { len: [2, 255] }
     },
+    // Mantemos 'categoria' por compatibilidade, mas preferimos 'categoria_id'
     categoria: {
       type: DataTypes.STRING(100),
-      allowNull: true, // Puede ser NULL en tu esquema
+      allowNull: true,
       field: 'categoria'
+    },
+    categoria_id: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      field: 'categoria_id',
+      references: {
+        model: 'categorias',
+        key: 'id_categoria',
+      },
+      onUpdate: 'CASCADE',
+      onDelete: 'SET NULL',
     },
     unidade: {
       type: DataTypes.STRING(20),
-      allowNull: true, // Puede ser NULL en tu esquema
+      allowNull: true,
       defaultValue: 'unid.',
       field: 'unidade'
     },
@@ -31,10 +42,21 @@ module.exports = (sequelizeInstance) => {
       type: DataTypes.ENUM('simples', 'tamanho', 'volume_ml'),
       allowNull: false,
       field: 'tipo_controle'
+    },
+    ativo: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+      field: 'ativo'
+    },
+    descricao: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+      field: 'descricao'
     }
   }, {
-    tableName: 'materiais', // Asegúrate de que coincida con el nombre de tu tabla en la DB
-    timestamps: false // Tu tabla no tiene created_at/updated_at
+    tableName: 'materiais', // ✅ Ya estaba correcto
+    timestamps: false
   });
 
   return Material;

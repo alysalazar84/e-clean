@@ -5,6 +5,80 @@ const router = express.Router();
 // Exporta una función que recibe los modelos ya inicializados
 module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
   
+  // Importar el modelo Material para incluirlo en las consultas
+  const Material = require('../models/Material')(SolicitacaoMaterial.sequelize);
+  
+  // ✅ NUEVO: Crear modelo para materiais_entregues
+  const { DataTypes } = require('sequelize');
+  const MaterialEntregue = SolicitacaoMaterial.sequelize.define('MaterialEntregue', {
+    id: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true
+    },
+    id_solicitacao: {
+      type: DataTypes.INTEGER,
+      allowNull: false
+    },
+    item_key: {
+      type: DataTypes.STRING(100),
+      allowNull: false
+    },
+    id_material_catalogo: {
+      type: DataTypes.INTEGER,
+      allowNull: true
+    },
+    quantidade: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false
+    },
+    talla: {
+      type: DataTypes.STRING(20),
+      allowNull: true
+    },
+    unidade: {
+      type: DataTypes.STRING(20),
+      allowNull: true
+    },
+    created_at: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    updated_at: {
+      type: DataTypes.DATE,
+      allowNull: true
+    }
+  }, {
+    tableName: 'materiais_entregues',
+    timestamps: false
+  });
+
+  // ✅ NUEVO ENDPOINT: GET /api/materiais-catalogo - Obtener catálogo de materiales
+  router.get('/materiais-catalogo', async (req, res) => {
+    try {
+      const materiais = await Material.findAll({
+        attributes: ['id_material', 'nome', 'unidade', 'tipo_controle'],
+        order: [['nome', 'ASC']]
+      });
+
+      // Formatear para que coincida con lo que espera el frontend
+      const formatted = materiais.map(mat => ({
+        id: mat.nome, // ✅ Usar nombre como ID para coincidir con item_key
+        nome: mat.nome,
+        unidade: mat.unidade,
+        tipo_controle: mat.tipo_controle
+      }));
+
+      res.json(formatted);
+    } catch (error) {
+      console.error('Erro ao buscar catálogo de materiais:', error);
+      res.status(500).json({ 
+        message: 'Erro ao buscar catálogo de materiais', 
+        error: error.message 
+      });
+    }
+  });
+
   // GET /api/materiais - Obtener todas las solicitudes de materiales
   router.get('/', async (req, res) => {
     try {
@@ -12,7 +86,14 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         include: [
           {
             model: MaterialSolicitado,
-            as: 'materiais_solicitados'
+            as: 'materiais_solicitados',
+            include: [
+              {
+                model: Material,
+                as: 'material_catalogo',
+                attributes: ['id_material', 'nome', 'tipo_controle', 'unidade']
+              }
+            ]
           },
           {
             model: Estacao,
@@ -24,21 +105,54 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
       });
 
       // Formatear los datos para que coincidan con lo que espera el frontend
-      const formattedData = solicitacoes.map(sol => ({
-        id_solicitacao: sol.id_solicitacao,
-        data_solicitacao: sol.data_solicitacao,
-        estacao: sol.estacao,
-        distrito: sol.distrito,
-        responsavel: sol.responsavel,
-        observacoes: sol.observacoes,
-        estado: sol.estado,
-        created_at: sol.created_at,
-        updated_at: sol.updated_at,
-        // Información de la estación para mostrar en la tabla
-        nome_estacao: sol.estacao_info?.nome_estacao || 'N/A',
-        nome_trabalhador: sol.responsavel || 'N/A', // El responsável ya está en el campo
-        // Materiales solicitados
-        materiais_solicitados: sol.materiais_solicitados || []
+      const formattedData = await Promise.all(solicitacoes.map(async sol => {
+        let materiais = [];
+
+        // ✅ Si está entregue, traer de materiais_entregues
+        if (sol.estado === 'Entregue') {
+          const materiaisEntregues = await MaterialEntregue.findAll({
+            where: { id_solicitacao: sol.id_solicitacao }
+          });
+
+          materiais = materiaisEntregues.map(mat => ({
+            id: mat.item_key, // ✅ Usar item_key como ID
+            item_key: mat.item_key,
+            quantidade: mat.quantidade,
+            quantidade_entregue: mat.quantidade, // ✅ Cantidad realmente entregada
+            talla: mat.talla,
+            unidade: mat.unidade,
+            nome_material: mat.item_key,
+            tipo_controle: 'quantidade',
+            unidade_padrao: mat.unidade
+          }));
+        } else {
+          // Si no está entregue, traer de materiais_solicitados
+          materiais = sol.materiais_solicitados.map(mat => ({
+            id: mat.item_key, // ✅ Usar item_key como ID
+            item_key: mat.item_key,
+            quantidade: mat.quantidade,
+            talla: mat.talla,
+            unidade: mat.unidade,
+            nome_material: mat.material_catalogo?.nome || mat.item_key,
+            tipo_controle: mat.material_catalogo?.tipo_controle || 'quantidade',
+            unidade_padrao: mat.material_catalogo?.unidade || mat.unidade
+          }));
+        }
+
+        return {
+          id_solicitacao: sol.id_solicitacao,
+          data_solicitacao: sol.data_solicitacao,
+          estacao: sol.estacao,
+          distrito: sol.distrito,
+          responsavel: sol.responsavel,
+          observacoes: sol.observacoes,
+          estado: sol.estado,
+          created_at: sol.created_at,
+          updated_at: sol.updated_at,
+          nome_estacao: sol.estacao_info?.nome_estacao || 'N/A',
+          nome_trabalhador: sol.responsavel || 'N/A',
+          materiais_solicitados: materiais
+        };
       }));
 
       res.json(formattedData);
@@ -58,7 +172,14 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         include: [
           {
             model: MaterialSolicitado,
-            as: 'materiais_solicitados'
+            as: 'materiais_solicitados',
+            include: [
+              {
+                model: Material,
+                as: 'material_catalogo',
+                attributes: ['id_material', 'nome', 'tipo_controle', 'unidade']
+              }
+            ]
           },
           {
             model: Estacao,
@@ -72,7 +193,46 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         return res.status(404).json({ message: 'Solicitação não encontrada.' });
       }
 
-      // Formatear igual que en GET /
+      let materiais = [];
+
+      // ✅ Si está entregue, traer de materiais_entregues
+      if (solicitacao.estado === 'Entregue') {
+        const materiaisEntregues = await MaterialEntregue.findAll({
+          where: { id_solicitacao: solicitacao.id_solicitacao }
+        });
+
+        // ✅ También traer los solicitados para comparar
+        const solicitados = solicitacao.materiais_solicitados;
+
+        materiais = materiaisEntregues.map((entregue, idx) => {
+          const solicitado = solicitados.find(s => s.item_key === entregue.item_key) || {};
+          
+          return {
+            id: entregue.item_key, // ✅ Usar item_key como ID
+            item_key: entregue.item_key,
+            quantidade: solicitado.quantidade || 0, // ✅ Cantidad solicitada original
+            quantidade_entregue: entregue.quantidade, // ✅ Cantidad realmente entregada
+            talla: entregue.talla,
+            unidade: entregue.unidade,
+            nome_material: solicitado.material_catalogo?.nome || entregue.item_key,
+            tipo_controle: solicitado.material_catalogo?.tipo_controle || 'quantidade',
+            unidade_padrao: solicitado.material_catalogo?.unidade || entregue.unidade
+          };
+        });
+      } else {
+        // Si no está entregue, traer de materiais_solicitados
+        materiais = solicitacao.materiais_solicitados.map(mat => ({
+          id: mat.item_key, // ✅ Usar item_key como ID
+          item_key: mat.item_key,
+          quantidade: mat.quantidade,
+          talla: mat.talla,
+          unidade: mat.unidade,
+          nome_material: mat.material_catalogo?.nome || mat.item_key,
+          tipo_controle: mat.material_catalogo?.tipo_controle || 'quantidade',
+          unidade_padrao: mat.material_catalogo?.unidade || mat.unidade
+        }));
+      }
+
       const formatted = {
         id_solicitacao: solicitacao.id_solicitacao,
         data_solicitacao: solicitacao.data_solicitacao,
@@ -85,7 +245,7 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         updated_at: solicitacao.updated_at,
         nome_estacao: solicitacao.estacao_info?.nome_estacao || 'N/A',
         nome_trabalhador: solicitacao.responsavel || 'N/A',
-        materiais_solicitados: solicitacao.materiais_solicitados || []
+        materiais_solicitados: materiais
       };
 
       res.json(formatted);
@@ -137,14 +297,25 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         estado: 'Pendente'
       }, { transaction });
 
-      // Crear los materiales solicitados
-      const materiaisToCreate = materiais_solicitados.map(material => ({
-        id_solicitacao: novaSolicitacao.id_solicitacao,
-        item_key: material.id, // El frontend envía 'id' (ej: 'botas')
-        quantidade: material.quantidade,
-        talla: material.talla || null,
-        unidade: material.unidade || null
-      }));
+      // Buscar los IDs de los materiales en el catálogo basándose en item_key
+      const materiaisToCreate = await Promise.all(
+        materiais_solicitados.map(async (material) => {
+          // Buscar el material en el catálogo por nombre o crear referencia
+          const materialCatalogo = await Material.findOne({
+            where: { nome: material.id },
+            transaction
+          });
+
+          return {
+            id_solicitacao: novaSolicitacao.id_solicitacao,
+            item_key: material.id,
+            id_material_catalogo: materialCatalogo?.id_material || null,
+            quantidade: material.quantidade,
+            talla: material.talla || null,
+            unidade: material.unidade || null
+          };
+        })
+      );
 
       await MaterialSolicitado.bulkCreate(materiaisToCreate, { transaction });
 
@@ -155,7 +326,14 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         include: [
           {
             model: MaterialSolicitado,
-            as: 'materiais_solicitados'
+            as: 'materiais_solicitados',
+            include: [
+              {
+                model: Material,
+                as: 'material_catalogo',
+                attributes: ['id_material', 'nome', 'tipo_controle', 'unidade']
+              }
+            ]
           },
           {
             model: Estacao,
@@ -229,13 +407,23 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
 
         // Crear los nuevos materiales
         if (materiais_solicitados.length > 0) {
-          const materiaisToCreate = materiais_solicitados.map(material => ({
-            id_solicitacao: parseInt(req.params.id),
-            item_key: material.id,
-            quantidade: material.quantidade,
-            talla: material.talla || null,
-            unidade: material.unidade || null
-          }));
+          const materiaisToCreate = await Promise.all(
+            materiais_solicitados.map(async (material) => {
+              const materialCatalogo = await Material.findOne({
+                where: { nome: material.id },
+                transaction
+              });
+
+              return {
+                id_solicitacao: parseInt(req.params.id),
+                item_key: material.id,
+                id_material_catalogo: materialCatalogo?.id_material || null,
+                quantidade: material.quantidade,
+                talla: material.talla || null,
+                unidade: material.unidade || null
+              };
+            })
+          );
 
           await MaterialSolicitado.bulkCreate(materiaisToCreate, { transaction });
         }
@@ -248,7 +436,14 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
         include: [
           {
             model: MaterialSolicitado,
-            as: 'materiais_solicitados'
+            as: 'materiais_solicitados',
+            include: [
+              {
+                model: Material,
+                as: 'material_catalogo',
+                attributes: ['id_material', 'nome', 'tipo_controle', 'unidade']
+              }
+            ]
           },
           {
             model: Estacao,
@@ -311,5 +506,62 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
     }
   });
 
+  // ✅ ENDPOINT ACTUALIZADO: POST /api/materiais/:id/registrar-entrega
+  router.post('/:id/registrar-entrega', async (req, res) => {
+    const transaction = await SolicitacaoMaterial.sequelize.transaction();
+    
+    try {
+      const { id } = req.params;
+      const { itens } = req.body; 
+      // itens = [{ id_material, nome_material, solicitado, recebido, check, unidade, talla }]
+
+      console.log('📦 Recibido en backend:', { id, itens });
+
+      // Validar que la solicitud existe
+      const solicitacao = await SolicitacaoMaterial.findByPk(id, { transaction });
+      if (!solicitacao) {
+        await transaction.rollback();
+        return res.status(404).json({ message: 'Solicitação não encontrada.' });
+      }
+
+      // ✅ Guardar en la tabla materiais_entregues
+      const materiaisEntregues = itens.map(item => ({
+        id_solicitacao: parseInt(id),
+        item_key: item.nome_material,
+        id_material_catalogo: item.id_material,
+        quantidade: parseFloat(item.recebido) || 0,
+        talla: item.talla || null,
+        unidade: item.unidade || null,
+        created_at: new Date(),
+        updated_at: new Date()
+      }));
+
+      await MaterialEntregue.bulkCreate(materiaisEntregues, { transaction });
+
+      // Actualizar el estado de la solicitud a "Entregue"
+      await SolicitacaoMaterial.update(
+        { estado: 'Entregue' },
+        { where: { id_solicitacao: id }, transaction }
+      );
+
+      await transaction.commit();
+
+      res.json({ 
+        ok: true, 
+        message: 'Entrega registrada com sucesso!',
+        id_solicitacao: id,
+        itens: materiaisEntregues
+      });
+    } catch (error) {
+      await transaction.rollback();
+      console.error('Erro ao registrar entrega:', error);
+      res.status(500).json({ 
+        message: 'Erro interno do servidor ao registrar entrega.', 
+        error: error.message 
+      });
+    }
+  });
+
+  // ✅ IMPORTANTE: return router debe estar AL FINAL
   return router;
 };

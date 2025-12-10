@@ -42,12 +42,12 @@ module.exports = (sequelizeInstance) => {
       field: 'codigo_postal'
     },
     horario_inicio: {
-      type: DataTypes.STRING(5),
+      type: DataTypes.STRING(8),
       allowNull: false,
       field: 'horario_inicio'
     },
     horario_fim: {
-      type: DataTypes.STRING(5),
+      type: DataTypes.STRING(8),
       allowNull: false,
       field: 'horario_fim'
     },

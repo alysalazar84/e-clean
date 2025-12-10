@@ -2,7 +2,6 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import { ModuleRegistry, AllCommunityModule } from 'ag-grid-community';
-// No importes CSS legacy. Usaremos el Theming API quartz vía className.
 import {
   Paper,
   IconButton,
@@ -18,10 +17,8 @@ import {
   Delete as DeleteIcon,
 } from '@mui/icons-material';
 
-// Registrar módulos
 ModuleRegistry.registerModules([AllCommunityModule]);
 
-// Locale PT (igual estilo al de Trabalhadores)
 const AG_GRID_LOCALE_PT = {
   page: 'Página', more: 'Mais', to: 'a', of: 'de', next: 'Próxima', last: 'Última', first: 'Primeira', previous: 'Anterior',
   loadingOoo: 'A carregar...', noRowsToShow: 'Não há linhas para mostrar', filterOoo: 'Filtrar...',
@@ -46,10 +43,44 @@ const MateriaisTable = ({ rows = [], loading = false, onView, onEdit, onDelete }
   }, []);
 
   const [columnDefs] = useState([
-    { field: 'id_solicitacao', headerName: 'ID', width: 90, sortable: true, filter: true, headerClass: 'ag-header-cell-centered', cellClass: 'ag-cell-centered' },
-    { field: 'data_solicitacao', headerName: 'Data da Solicitação', width: 170, sortable: true, filter: true, headerClass: 'ag-header-cell-centered', cellClass: 'ag-cell-centered' },
-    { field: 'nome_estacao', headerName: 'Estação', flex: 1, minWidth: 160, sortable: true, filter: true, headerClass: 'ag-header-cell-centered', cellClass: 'ag-cell-left-aligned' },
-    { field: 'responsavel', headerName: 'Responsável', flex: 1, minWidth: 160, sortable: true, filter: true, headerClass: 'ag-header-cell-centered', cellClass: 'ag-cell-left-aligned' },
+    { 
+      field: 'id_solicitacao', 
+      headerName: 'ID', 
+      width: 90, 
+      sortable: true, 
+      filter: true, 
+      headerClass: 'ag-header-cell-centered', 
+      cellClass: 'ag-cell-centered' 
+    },
+    { 
+      field: 'data_solicitacao', 
+      headerName: 'Data da Solicitação', 
+      width: 170, 
+      sortable: true, 
+      filter: true, 
+      headerClass: 'ag-header-cell-centered', 
+      cellClass: 'ag-cell-centered' 
+    },
+    { 
+      field: 'nome_estacao', 
+      headerName: 'Estação', 
+      flex: 1, 
+      minWidth: 160, 
+      sortable: true, 
+      filter: true, 
+      headerClass: 'ag-header-cell-centered', 
+      cellClass: 'ag-cell-left-aligned' 
+    },
+    { 
+      field: 'responsavel', 
+      headerName: 'Responsável', 
+      flex: 1, 
+      minWidth: 160, 
+      sortable: true, 
+      filter: true, 
+      headerClass: 'ag-header-cell-centered', 
+      cellClass: 'ag-cell-left-aligned' 
+    },
     {
       field: 'estado',
       headerName: 'Estado',
@@ -60,11 +91,48 @@ const MateriaisTable = ({ rows = [], loading = false, onView, onEdit, onDelete }
       cellClass: 'ag-cell-centered',
       cellStyle: (params) => {
         switch (params.value) {
-          case 'Pendente': return { color: '#ff9800', fontWeight: 'bold' };
-          case 'Aprovado': return { color: '#2e7d32', fontWeight: 'bold' };
-          case 'Entregue': return { color: '#1565c0', fontWeight: 'bold' };
-          case 'Cancelado': return { color: '#c62828', fontWeight: 'bold' };
-          default: return {};
+          case 'Pendente': 
+            return { 
+              color: '#ff9800', 
+              fontWeight: 'bold',
+              backgroundColor: '#fff3e0',
+              padding: '4px 8px',
+              borderRadius: '4px'
+            };
+          case 'Planejado': // ✅ CON J - coincide con la base de datos
+            return { 
+              color: '#1976d2', 
+              fontWeight: 'bold',
+              backgroundColor: '#e3f2fd',
+              padding: '4px 8px',
+              borderRadius: '4px'
+            };
+          case 'Aprovado': 
+            return { 
+              color: '#2e7d32', 
+              fontWeight: 'bold',
+              backgroundColor: '#e8f5e9',
+              padding: '4px 8px',
+              borderRadius: '4px'
+            };
+          case 'Entregue': 
+            return { 
+              color: '#1565c0', 
+              fontWeight: 'bold',
+              backgroundColor: '#e1f5fe',
+              padding: '4px 8px',
+              borderRadius: '4px'
+            };
+          case 'Cancelado': 
+            return { 
+              color: '#c62828', 
+              fontWeight: 'bold',
+              backgroundColor: '#ffebee',
+              padding: '4px 8px',
+              borderRadius: '4px'
+            };
+          default: 
+            return {};
         }
       },
     },
@@ -76,25 +144,40 @@ const MateriaisTable = ({ rows = [], loading = false, onView, onEdit, onDelete }
       resizable: false,
       headerClass: 'ag-header-cell-centered',
       cellClass: 'ag-cell-centered',
-      cellRenderer: (params) => (
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', gap: 1 }}>
-          <Tooltip title="Ver detalhes">
-            <IconButton size="small" onClick={() => onView?.(params.data)} color="info">
-              <VisibilityIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Editar">
-            <IconButton size="small" onClick={() => onEdit?.(params.data)} color="primary">
-              <EditIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Excluir">
-            <IconButton size="small" color="error" onClick={() => onDelete?.(params.data)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        </Box>
-      ),
+      cellRenderer: (params) => {
+        const handleView = (e) => {
+          e.stopPropagation();
+          if (onView) onView(params.data);
+        };
+        const handleEdit = (e) => {
+          e.stopPropagation();
+          if (onEdit) onEdit(params.data);
+        };
+        const handleDelete = (e) => {
+          e.stopPropagation();
+          if (onDelete) onDelete(params.data);
+        };
+
+        return (
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', gap: 1 }}>
+            <Tooltip title="Ver detalhes">
+              <IconButton size="small" onClick={handleView} color="info">
+                <VisibilityIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Editar">
+              <IconButton size="small" onClick={handleEdit} color="primary">
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Excluir">
+              <IconButton size="small" onClick={handleDelete} color="error">
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Box>
+        );
+      },
     },
   ]);
 
@@ -103,7 +186,6 @@ const MateriaisTable = ({ rows = [], loading = false, onView, onEdit, onDelete }
     minWidth: 100,
   }), []);
 
-  // Opcional: log para depurar datos
   useEffect(() => {
     // console.log('Materiais rows', rows);
   }, [rows]);
