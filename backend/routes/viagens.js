@@ -3,19 +3,19 @@ const express = require('express');
 const router = express.Router();
 
 module.exports = (Viagem, SolicitacaoMaterial, Trabalhador, Veiculo, Estacao, MaterialSolicitado) => {
-  
-  // POST /api/viagens - Crear nueva viagem
+
+  // POST /api/viagens - Criar nova viagem
   router.post('/', async (req, res) => {
     const transaction = await Viagem.sequelize.transaction();
-    
+
     try {
       const { id_trabalhador, id_veiculo, data_entrega_planejada, solicitudes_ids, observacoes } = req.body;
 
-      // Validaciones básicas
+      // Validações básicas
       if (!id_trabalhador || !id_veiculo || !data_entrega_planejada) {
         await transaction.rollback();
         return res.status(400).json({
-          message: 'Campos obrigatórios: id_trabalhador, id_veiculo, data_entrega_planejada'
+          message: 'Campos obrigatórios em falta: id_trabalhador, id_veiculo, data_entrega_planejada'
         });
       }
 
@@ -26,7 +26,7 @@ module.exports = (Viagem, SolicitacaoMaterial, Trabalhador, Veiculo, Estacao, Ma
         });
       }
 
-      // Crear el registro del viaje
+      // Criar o registo da viagem
       const novaViagem = await Viagem.create({
         id_trabalhador,
         id_veiculo,
@@ -38,28 +38,35 @@ module.exports = (Viagem, SolicitacaoMaterial, Trabalhador, Veiculo, Estacao, Ma
 
       console.log('✅ Viagem criada:', novaViagem.id_viagem);
 
-      // Actualizar las solicitudes seleccionadas
+      // FIX 1: 'Planejado' não é um valor válido do ENUM de SolicitacaoMaterial.
+      // Os valores válidos são: 'Pendente', 'Aprovado', 'Entregue', 'Cancelado'.
+      // Usar 'Planejado' causava erro de validação no MariaDB (modo strict),
+      // o que fazia o rollback da transação e retornava HTTP 500.
+      //
+      // FIX 2: id_viagem já está definido no modelo SolicitacaoMaterial,
+      // pelo que agora é incluído corretamente no UPDATE do Sequelize.
       const [updatedCount] = await SolicitacaoMaterial.update(
-        { 
-          id_viagem: novaViagem.id_viagem, 
-          estado: 'Planejado' 
+        {
+          id_viagem: novaViagem.id_viagem,
+          estado: 'Aprovado'              // ← FIX: era 'Planejado' (inválido no ENUM)
         },
-        { 
-          where: { id_solicitacao: solicitudes_ids }, 
-          transaction 
+        {
+          where: { id_solicitacao: solicitudes_ids },
+          transaction
         }
       );
 
-      console.log(`✅ ${updatedCount} solicitações atualizadas`);
+      console.log(`✅ ${updatedCount} solicitações atualizadas para 'Aprovado' e vinculadas à viagem ${novaViagem.id_viagem}`);
 
       await transaction.commit();
 
       res.status(201).json({
         ok: true,
         id_viagem: novaViagem.id_viagem,
-        message: 'Viagem criada e solicitações atualizadas com sucesso!',
+        message: `Viagem #${novaViagem.id_viagem} criada com sucesso!`,
         solicitudes_atualizadas: updatedCount
       });
+
     } catch (error) {
       await transaction.rollback();
       console.error('❌ Erro ao criar viagem:', error);
@@ -70,7 +77,7 @@ module.exports = (Viagem, SolicitacaoMaterial, Trabalhador, Veiculo, Estacao, Ma
     }
   });
 
-  // GET /api/viagens/:id - Obtener detalles de una viagem
+  // GET /api/viagens/:id - Obter detalhes de uma viagem
   router.get('/:id', async (req, res) => {
     try {
       const viagem = await Viagem.findByPk(req.params.id, {
@@ -117,7 +124,7 @@ module.exports = (Viagem, SolicitacaoMaterial, Trabalhador, Veiculo, Estacao, Ma
     }
   });
 
-  // GET /api/viagens - Listar todas las viagens
+  // GET /api/viagens - Listar todas as viagens
   router.get('/', async (req, res) => {
     try {
       const viagens = await Viagem.findAll({

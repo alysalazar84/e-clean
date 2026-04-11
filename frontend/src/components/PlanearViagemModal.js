@@ -1,3 +1,4 @@
+
 // src/components/PlanearViagemModal.js
 import React, { useState, useEffect } from 'react';
 import {
@@ -25,7 +26,6 @@ import {
   ListItemIcon,
   Checkbox,
   Paper,
-  // ✅ Chip eliminado - no se usa
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -43,7 +43,6 @@ export default function PlanearViagemModal({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-  // Estados del formulario
   const [formData, setFormData] = useState({
     id_trabalhador: '',
     id_veiculo: '',
@@ -51,17 +50,14 @@ export default function PlanearViagemModal({
     observacoes: '',
   });
 
-  // Datos desde el backend
   const [trabalhadores, setTrabalhadores] = useState([]);
   const [veiculos, setVeiculos] = useState([]);
   const [materiais, setMateriais] = useState([]);
 
-  // Transfer List: izquierda (disponibles) y derecha (seleccionadas)
   const [left, setLeft] = useState([]);
   const [right, setRight] = useState([]);
   const [checked, setChecked] = useState([]);
 
-  // Estados de carga y alertas
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [alertInfo, setAlertInfo] = useState({
@@ -70,7 +66,6 @@ export default function PlanearViagemModal({
     severity: 'success',
   });
 
-  // Cargar materiales desde el backend
   const loadMateriais = async () => {
     try {
       const res = await fetch(`${API_BASE}/api/materiais-catalogo`);
@@ -82,7 +77,6 @@ export default function PlanearViagemModal({
     }
   };
 
-  // Cargar trabajadores (choferes)
   const loadTrabalhadores = async () => {
     try {
       const res = await fetch(`${API_BASE}/api/trabalhadores`);
@@ -92,15 +86,10 @@ export default function PlanearViagemModal({
       setTrabalhadores(choferes);
     } catch (error) {
       console.error('Erro ao carregar trabalhadores:', error);
-      setAlertInfo({
-        open: true,
-        message: 'Erro ao carregar lista de motoristas',
-        severity: 'error',
-      });
+      setAlertInfo({ open: true, message: 'Erro ao carregar lista de motoristas', severity: 'error' });
     }
   };
 
-  // Cargar vehículos
   const loadVeiculos = async () => {
     try {
       const res = await fetch(`${API_BASE}/api/veiculos`);
@@ -109,11 +98,7 @@ export default function PlanearViagemModal({
       setVeiculos(data);
     } catch (error) {
       console.error('Erro ao carregar veículos:', error);
-      setAlertInfo({
-        open: true,
-        message: 'Erro ao carregar lista de veículos',
-        severity: 'error',
-      });
+      setAlertInfo({ open: true, message: 'Erro ao carregar lista de veículos', severity: 'error' });
     }
   };
 
@@ -122,16 +107,14 @@ export default function PlanearViagemModal({
       setLoading(true);
       Promise.all([loadTrabalhadores(), loadVeiculos(), loadMateriais()])
         .finally(() => setLoading(false));
-      
-      // Reset form
+
       setFormData({
         id_trabalhador: '',
         id_veiculo: '',
         data_entrega_planejada: dayjs().add(1, 'day').format('YYYY-MM-DD'),
         observacoes: '',
       });
-      
-      // Inicializar transfer list
+
       setLeft(solicitacoesPendentes);
       setRight([]);
       setChecked([]);
@@ -143,148 +126,96 @@ export default function PlanearViagemModal({
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  // TRANSFER LIST LOGIC
-  const leftChecked = checked.filter(id => left.some(s => s.id_solicitacao === id));
+  const leftChecked  = checked.filter(id => left.some(s => s.id_solicitacao === id));
   const rightChecked = checked.filter(id => right.some(s => s.id_solicitacao === id));
 
   const handleToggle = (id) => {
-    const currentIndex = checked.indexOf(id);
-    const newChecked = [...checked];
-
-    if (currentIndex === -1) {
-      newChecked.push(id);
-    } else {
-      newChecked.splice(currentIndex, 1);
-    }
-
-    setChecked(newChecked);
+    const idx = checked.indexOf(id);
+    const next = [...checked];
+    if (idx === -1) next.push(id); else next.splice(idx, 1);
+    setChecked(next);
   };
 
-  const handleAllRight = () => {
-    setRight(right.concat(left));
-    setLeft([]);
-  };
-
+  const handleAllRight     = () => { setRight(right.concat(left)); setLeft([]); };
   const handleCheckedRight = () => {
     const toMove = left.filter(s => leftChecked.includes(s.id_solicitacao));
     setRight(right.concat(toMove));
     setLeft(left.filter(s => !leftChecked.includes(s.id_solicitacao)));
     setChecked(checked.filter(id => !leftChecked.includes(id)));
   };
-
-  const handleCheckedLeft = () => {
+  const handleCheckedLeft  = () => {
     const toMove = right.filter(s => rightChecked.includes(s.id_solicitacao));
     setLeft(left.concat(toMove));
     setRight(right.filter(s => !rightChecked.includes(s.id_solicitacao)));
     setChecked(checked.filter(id => !rightChecked.includes(id)));
   };
+  const handleAllLeft      = () => { setLeft(left.concat(right)); setRight([]); };
 
-  const handleAllLeft = () => {
-    setLeft(left.concat(right));
-    setRight([]);
-  };
-
-  // Obtener nombre del material por ID o item_key
+  // FIX: a API devolve id_material, não id — corrigido para evitar "undefined"
   const getMaterialNome = (materialId) => {
-    const material = materiais.find(m => m.id === materialId || m.nome === materialId);
-    if (material) return material.nome;
-    return materialId;
+    const material = materiais.find(m => m.id_material === materialId || m.nome === materialId);
+    return material ? material.nome : materialId;
   };
 
-  // Calcular resumen de materiales consolidados
   const calcularResumenMateriais = () => {
     const consolidado = {};
-    
     right.forEach(sol => {
       (sol.materiais_solicitados || []).forEach(mat => {
-        const nome = mat.nome_material || getMaterialNome(mat.id);
-        const key = mat.talla ? `${nome} (${mat.talla})` : nome;
-        
+        const nome = mat.nome_material || getMaterialNome(mat.id_material || mat.id);
+        const key  = mat.talla ? `${nome} (${mat.talla})` : nome;
         if (!consolidado[key]) {
-          consolidado[key] = {
-            nome: nome,
-            unidade: mat.unidade || mat.unidade_padrao,
-            quantidade: 0,
-            talla: mat.talla || null,
-          };
+          consolidado[key] = { nome, unidade: mat.unidade || mat.unidade_padrao, quantidade: 0, talla: mat.talla || null };
         }
         consolidado[key].quantidade += parseFloat(mat.quantidade) || 0;
       });
     });
-
     return Object.values(consolidado);
   };
 
-  // Calcular resumen por estación
   const calcularResumenPorEstacao = () => {
     const porEstacao = {};
-
     right.forEach(sol => {
       const estacao = sol.nome_estacao || 'Desconhecida';
-      if (!porEstacao[estacao]) {
-        porEstacao[estacao] = [];
-      }
+      if (!porEstacao[estacao]) porEstacao[estacao] = [];
       (sol.materiais_solicitados || []).forEach(mat => {
-        const nome = mat.nome_material || getMaterialNome(mat.id);
+        const nome = mat.nome_material || getMaterialNome(mat.id_material || mat.id);
         porEstacao[estacao].push({
-          nome: nome,
+          nome,
           quantidade: parseFloat(mat.quantidade) || 0,
           unidade: mat.unidade || mat.unidade_padrao,
           talla: mat.talla || null,
         });
       });
     });
-
     return porEstacao;
   };
 
   const handleSubmit = async () => {
-    // Validaciones
     if (!formData.id_trabalhador) {
-      setAlertInfo({
-        open: true,
-        message: 'Por favor, selecione um motorista',
-        severity: 'warning',
-      });
+      setAlertInfo({ open: true, message: 'Por favor, selecione um motorista', severity: 'warning' });
       return;
     }
-
     if (!formData.id_veiculo) {
-      setAlertInfo({
-        open: true,
-        message: 'Por favor, selecione um veículo',
-        severity: 'warning',
-      });
+      setAlertInfo({ open: true, message: 'Por favor, selecione um veículo', severity: 'warning' });
       return;
     }
-
     if (!formData.data_entrega_planejada) {
-      setAlertInfo({
-        open: true,
-        message: 'Por favor, selecione uma data de entrega',
-        severity: 'warning',
-      });
+      setAlertInfo({ open: true, message: 'Por favor, selecione uma data de entrega', severity: 'warning' });
       return;
     }
-
     if (right.length === 0) {
-      setAlertInfo({
-        open: true,
-        message: 'Por favor, adicione pelo menos uma solicitação ao plano de viagem',
-        severity: 'warning',
-      });
+      setAlertInfo({ open: true, message: 'Por favor, adicione pelo menos uma solicitação ao plano de viagem', severity: 'warning' });
       return;
     }
 
     setIsSaving(true);
-
     try {
       const payload = {
-        id_trabalhador: parseInt(formData.id_trabalhador, 10),
-        id_veiculo: parseInt(formData.id_veiculo, 10),
+        id_trabalhador:        parseInt(formData.id_trabalhador, 10),
+        id_veiculo:            parseInt(formData.id_veiculo, 10),
         data_entrega_planejada: formData.data_entrega_planejada,
-        solicitudes_ids: right.map(s => s.id_solicitacao),
-        observacoes: formData.observacoes || null,
+        solicitudes_ids:       right.map(s => s.id_solicitacao),
+        observacoes:           formData.observacoes || null,
       };
 
       const res = await fetch(`${API_BASE}/api/viagens`, {
@@ -299,49 +230,26 @@ export default function PlanearViagemModal({
       }
 
       const result = await res.json();
+      setAlertInfo({ open: true, message: `Viagem #${result.id_viagem} criada com sucesso!`, severity: 'success' });
 
-      setAlertInfo({
-        open: true,
-        message: `Viagem #${result.id_viagem} criada com sucesso!`,
-        severity: 'success',
-      });
+      if (onViagemCreated) onViagemCreated(result);
 
-      // ✅ CRÍTICO: Llamar ANTES de cerrar el modal
-      if (onViagemCreated) {
-        onViagemCreated(result);
-      }
-
-      // ✅ Aumentar timeout para dar tiempo a que se actualice la tabla
-      setTimeout(() => {
-        onClose();
-      }, 1500);
+      setTimeout(() => { onClose(); }, 1500);
 
     } catch (error) {
       console.error('Erro ao criar viagem:', error);
-      setAlertInfo({
-        open: true,
-        message: `Erro ao criar viagem: ${error.message}`,
-        severity: 'error',
-      });
+      setAlertInfo({ open: true, message: `Erro ao criar viagem: ${error.message}`, severity: 'error' });
     } finally {
       setIsSaving(false);
     }
   };
 
-  const resumenMateriais = calcularResumenMateriais();
-  const resumenPorEstacao = calcularResumenPorEstacao();
+  const resumenMateriais   = calcularResumenMateriais();
+  const resumenPorEstacao  = calcularResumenPorEstacao();
 
-  // Custom List para Transfer
+  // Lista da Transfer List
   const customList = (title, items) => (
-    <Paper
-      variant="outlined"
-      sx={{
-        width: '100%',
-        height: 300,
-        overflow: 'auto',
-        backgroundColor: theme.palette.grey[50],
-      }}
-    >
+    <Paper variant="outlined" sx={{ width: '100%', height: 300, overflow: 'auto', backgroundColor: theme.palette.grey[50] }}>
       <Box sx={{ p: 1.5, backgroundColor: theme.palette.primary.main, color: 'white' }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
           {title} ({items.length})
@@ -366,9 +274,7 @@ export default function PlanearViagemModal({
                   checked={checked.indexOf(sol.id_solicitacao) !== -1}
                   tabIndex={-1}
                   disableRipple
-                  inputProps={{
-                    'aria-labelledby': labelId,
-                  }}
+                  inputProps={{ 'aria-labelledby': labelId }}
                 />
               </ListItemIcon>
               <ListItemText
@@ -391,19 +297,13 @@ export default function PlanearViagemModal({
         maxWidth="lg"
         fullWidth
         fullScreen={isMobile}
-        PaperProps={{
-          sx: {
-            borderRadius: isMobile ? 0 : 2,
-            maxHeight: '90vh',
-          },
-        }}
+        PaperProps={{ sx: { borderRadius: isMobile ? 0 : 2, maxHeight: '90vh' } }}
       >
         <DialogTitle
           sx={{
             backgroundColor: theme.palette.primary.main,
             color: 'white',
-            py: 2,
-            px: 3,
+            py: 2, px: 3,
             display: 'flex',
             alignItems: 'center',
             gap: 1,
@@ -423,9 +323,13 @@ export default function PlanearViagemModal({
               <CircularProgress />
             </Box>
           ) : (
+            /* FIX: MUI v7 usa Grid v2.
+               Removido prop 'item' (já não existe).
+               xs/md substituídos por size={{ xs, md }}.           */
             <Grid container spacing={3}>
-              {/* Sección 1: Dados da Viagem */}
-              <Grid item xs={12}>
+
+              {/* Secção 1: Dados da Viagem */}
+              <Grid size={12}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
                   1. Dados da Viagem
                 </Typography>
@@ -438,9 +342,7 @@ export default function PlanearViagemModal({
                       value={formData.id_trabalhador}
                       onChange={handleChange}
                     >
-                      <MenuItem value="">
-                        <em>Selecione</em>
-                      </MenuItem>
+                      <MenuItem value=""><em>Selecione</em></MenuItem>
                       {trabalhadores.map(t => (
                         <MenuItem key={t.id_trabalhador} value={t.id_trabalhador}>
                           {t.nome_completo}
@@ -457,12 +359,10 @@ export default function PlanearViagemModal({
                       value={formData.id_veiculo}
                       onChange={handleChange}
                     >
-                      <MenuItem value="">
-                        <em>Selecione</em>
-                      </MenuItem>
+                      <MenuItem value=""><em>Selecione</em></MenuItem>
                       {veiculos.map(v => (
                         <MenuItem key={v.id_veiculo} value={v.id_veiculo}>
-                          {v.matricula} - {v.modelo}
+                          {v.matricula} — {v.marca} {v.modelo}
                         </MenuItem>
                       ))}
                     </Select>
@@ -491,79 +391,61 @@ export default function PlanearViagemModal({
                 </Box>
               </Grid>
 
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Divider />
               </Grid>
 
-              {/* Sección 2: Transfer List */}
-              <Grid item xs={12}>
+              {/* Secção 2: Transfer List */}
+              <Grid size={12}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
                   2. Selecionar Solicitações
                 </Typography>
                 <Grid container spacing={2} alignItems="center">
-                  <Grid item xs={12} md={5}>
+                  <Grid size={{ xs: 12, md: 5 }}>
                     {customList('Solicitações Pendentes', left)}
                   </Grid>
-                  <Grid item xs={12} md={2}>
+
+                  <Grid size={{ xs: 12, md: 2 }}>
                     <Grid container direction="column" alignItems="center" spacing={1}>
-                      <Grid item>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          onClick={handleAllRight}
-                          disabled={left.length === 0}
-                          sx={{ minWidth: 40 }}
-                        >
+                      <Grid>
+                        <Button variant="outlined" size="small" onClick={handleAllRight}
+                          disabled={left.length === 0} sx={{ minWidth: 40 }}>
                           ≫
                         </Button>
                       </Grid>
-                      <Grid item>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          onClick={handleCheckedRight}
-                          disabled={leftChecked.length === 0}
-                          sx={{ minWidth: 40 }}
-                        >
+                      <Grid>
+                        <Button variant="outlined" size="small" onClick={handleCheckedRight}
+                          disabled={leftChecked.length === 0} sx={{ minWidth: 40 }}>
                           &gt;
                         </Button>
                       </Grid>
-                      <Grid item>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          onClick={handleCheckedLeft}
-                          disabled={rightChecked.length === 0}
-                          sx={{ minWidth: 40 }}
-                        >
+                      <Grid>
+                        <Button variant="outlined" size="small" onClick={handleCheckedLeft}
+                          disabled={rightChecked.length === 0} sx={{ minWidth: 40 }}>
                           &lt;
                         </Button>
                       </Grid>
-                      <Grid item>
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          onClick={handleAllLeft}
-                          disabled={right.length === 0}
-                          sx={{ minWidth: 40 }}
-                        >
+                      <Grid>
+                        <Button variant="outlined" size="small" onClick={handleAllLeft}
+                          disabled={right.length === 0} sx={{ minWidth: 40 }}>
                           ≪
                         </Button>
                       </Grid>
                     </Grid>
                   </Grid>
-                  <Grid item xs={12} md={5}>
+
+                  <Grid size={{ xs: 12, md: 5 }}>
                     {customList('Plano de Viagem', right)}
                   </Grid>
                 </Grid>
               </Grid>
 
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Divider />
               </Grid>
 
-              {/* Sección 3: Resumo */}
-              <Grid item xs={12}>
+              {/* Secção 3: Resumo */}
+              <Grid size={12}>
                 <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
                   3. Resumo da Viagem
                 </Typography>
@@ -576,8 +458,7 @@ export default function PlanearViagemModal({
                   </Paper>
                 ) : (
                   <Grid container spacing={2}>
-                    {/* Materiales consolidados */}
-                    <Grid item xs={12} md={6}>
+                    <Grid size={{ xs: 12, md: 6 }}>
                       <Paper variant="outlined" sx={{ p: 2, backgroundColor: theme.palette.info.light + '10', height: '100%' }}>
                         <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
                           Materiais Consolidados:
@@ -592,19 +473,16 @@ export default function PlanearViagemModal({
                       </Paper>
                     </Grid>
 
-                    {/* Por estación */}
-                    <Grid item xs={12} md={6}>
+                    <Grid size={{ xs: 12, md: 6 }}>
                       <Paper variant="outlined" sx={{ p: 2, backgroundColor: theme.palette.success.light + '10', height: '100%' }}>
                         <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
                           Por Estação:
                         </Typography>
                         <Box sx={{ maxHeight: 200, overflow: 'auto' }}>
-                          {Object.entries(resumenPorEstacao).map(([estacao, materiais], idx) => (
+                          {Object.entries(resumenPorEstacao).map(([estacao, mats], idx) => (
                             <Box key={idx} sx={{ mb: 1 }}>
-                              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                                {estacao}:
-                              </Typography>
-                              {materiais.map((mat, midx) => (
+                              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>{estacao}:</Typography>
+                              {mats.map((mat, midx) => (
                                 <Typography key={midx} variant="body2" sx={{ pl: 2, fontSize: '0.85rem' }}>
                                   - {mat.nome}{mat.talla ? ` (${mat.talla})` : ''}: {mat.quantidade} {mat.unidade}
                                 </Typography>
@@ -617,6 +495,7 @@ export default function PlanearViagemModal({
                   </Grid>
                 )}
               </Grid>
+
             </Grid>
           )}
         </DialogContent>
@@ -652,7 +531,10 @@ export default function PlanearViagemModal({
         </Alert>
       </Snackbar>
 
-      <Backdrop open={isSaving} sx={{ zIndex: theme.zIndex.modal + 1, backgroundColor: 'rgba(255,255,255,0.7)' }}>
+      <Backdrop
+        open={isSaving}
+        sx={{ zIndex: theme.zIndex.modal + 1, backgroundColor: 'rgba(255,255,255,0.7)' }}
+      >
         <CircularProgress color="primary" size={60} />
       </Backdrop>
     </>

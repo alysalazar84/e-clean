@@ -519,7 +519,7 @@ const DetalhesSolicitacaoModal = ({ open, onClose, solicitacao, onEntregaRegistr
 
           <Grid container spacing={2}>
             {/* Estado */}
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
                   Estado:
@@ -552,7 +552,7 @@ const DetalhesSolicitacaoModal = ({ open, onClose, solicitacao, onEntregaRegistr
             </Grid>
 
             {/* Data da Solicitação */}
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <CalendarIcon sx={{ fontSize: 20, color: theme.palette.text.secondary }} />
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
@@ -565,7 +565,7 @@ const DetalhesSolicitacaoModal = ({ open, onClose, solicitacao, onEntregaRegistr
             </Grid>
 
             {/* Estação */}
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <LocationIcon sx={{ fontSize: 20, color: theme.palette.text.secondary }} />
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
@@ -578,7 +578,7 @@ const DetalhesSolicitacaoModal = ({ open, onClose, solicitacao, onEntregaRegistr
             </Grid>
 
             {/* Responsável */}
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <PersonIcon sx={{ fontSize: 20, color: theme.palette.text.secondary }} />
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
@@ -592,7 +592,7 @@ const DetalhesSolicitacaoModal = ({ open, onClose, solicitacao, onEntregaRegistr
 
             {/* Observações (si existen) */}
             {solicitacao.observacoes && (
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Box sx={{ mt: 1 }}>
                   <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, mb: 0.5 }}>
                     Observações:

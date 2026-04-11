@@ -17,7 +17,9 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
-import { DndContext, DragOverlay } from '@dnd-kit/core';
+// FIX: se añadió `pointerWithin` para que el drop se active
+//      cuando el cursor esté dentro del área, no por proximidad de esquinas.
+import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core';
 
 import SelectorFecha from '../components/planificacion/SelectorFecha';
 import TableroEstaciones from '../components/planificacion/TableroEstaciones';
@@ -27,6 +29,8 @@ import ConfirmacionReasignacion from '../components/planificacion/ConfirmacionRe
 import GestaoPresencaModal from '../components/planificacion/GestaoPresencaModal';
 import ConfirmacionAsignacionEspecial from '../components/planificacion/ConfirmacionAsignacionEspecial';
 import ModalPlanificacaoAvancada from '../components/planificacion/ModalPlanificacaoAvancada';
+// FIX: se importa TrabalhadorDragItem para usarlo como visual del DragOverlay
+import TrabalhadorDragItem from '../components/planificacion/TrabalhadorDragItem';
 
 function Calendario() {
   const [fechaSeleccionada, setFechaSeleccionada] = useState(() => {
@@ -72,7 +76,6 @@ function Calendario() {
   const [filtroMunicipio, setFiltroMunicipio] = useState('');
   const [filtroNomeEstacao, setFiltroNomeEstacao] = useState('');
 
-  // NUEVO: Modal de planificação avançada
   const [modalAvancadoOpen, setModalAvancadoOpen] = useState(false);
   const [estacaoPreselecionada, setEstacaoPreselecionada] = useState(null);
 
@@ -381,11 +384,22 @@ function Calendario() {
     );
   };
 
+  // FIX: handleDragStart ahora usa active.data.current.trabalhador primero
+  //      (que viene de DraggableTrabalhador via data: { trabalhador }),
+  //      y solo busca por ID como fallback (para EstacionCard).
   const handleDragStart = (event) => {
     const { active } = event;
+
+    // Intentar obtener el trabajador directamente del data del elemento arrastrable
+    const trabFromData = active.data?.current?.trabalhador;
+    if (trabFromData) {
+      setActiveTrab(trabFromData);
+      return;
+    }
+
+    // Fallback: buscar por ID (para TrabalhadorDraggableItem de EstacionCard)
     const activeId = active.id;
     if (!String(activeId).startsWith('trab-')) return;
-
     const id_trabalhador = Number(String(activeId).replace('trab-', ''));
     const trab = trabalhadores.find((t) => t.id_trabalhador === id_trabalhador);
     if (trab) setActiveTrab(trab);
@@ -461,7 +475,6 @@ function Calendario() {
     }
   };
 
-  // NUEVO: handlers para modal avançado
   const handleAbrirModalAvancadoGeral = () => {
     setEstacaoPreselecionada(null);
     setModalAvancadoOpen(true);
@@ -599,7 +612,14 @@ function Calendario() {
       )}
 
       {tabIndex === 1 && (
-        <DndContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+        // FIX: se añadió collisionDetection={pointerWithin} para que el drop
+        //      solo se active cuando el cursor está DENTRO de la zona droppable,
+        //      eliminando el desajuste visual entre ratón y elemento arrastrado.
+        <DndContext
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          collisionDetection={pointerWithin}
+        >
           <Box mt={1}>
             {(loadingEstacoes || loadingTrabalhadores) && (
               <Box
@@ -760,26 +780,16 @@ function Calendario() {
                     </Box>
                   </Box>
 
-                  <DragOverlay>
+                  {/* FIX: DragOverlay ahora usa TrabalhadorDragItem (el mismo
+                      componente visual de la lista) para que el elemento flotante
+                      que sigue el cursor sea idéntico al original. Se eliminó
+                      el Paper simple que desincronizaba el visual con el ratón. */}
+                  <DragOverlay dropAnimation={null}>
                     {activeTrab ? (
-                      <Paper
-                        elevation={4}
-                        sx={{
-                          px: 1,
-                          py: 0.5,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 0.5,
-                          pointerEvents: 'none',
-                        }}
-                      >
-                        <Typography
-                          variant="caption"
-                          sx={{ fontSize: '0.8rem', fontWeight: 600 }}
-                        >
-                          {activeTrab.nome_completo}
-                        </Typography>
-                      </Paper>
+                      <TrabalhadorDragItem
+                        trabalhador={activeTrab}
+                        isDragging={true}
+                      />
                     ) : null}
                   </DragOverlay>
                 </>

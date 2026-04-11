@@ -528,7 +528,14 @@ module.exports = (SolicitacaoMaterial, MaterialSolicitado, Estacao) => {
       const materiaisEntregues = itens.map(item => ({
         id_solicitacao: parseInt(id),
         item_key: item.nome_material,
-        id_material_catalogo: item.id_material,
+        // FIX: A API /materiais-catalogo usa mat.nome como id (string), não o id_material (integer).
+        // Ao tentar inserir uma string como 'Microfibra' numa coluna INTEGER NULL,
+        // o MariaDB em strict mode lança: "Incorrect integer value" → HTTP 500.
+        // Solução: converter para integer se válido, ou NULL se for texto.
+        id_material_catalogo: (() => {
+          const n = parseInt(item.id_material, 10);
+          return (!isNaN(n) && String(n) === String(item.id_material).trim()) ? n : null;
+        })(),
         quantidade: parseFloat(item.recebido) || 0,
         talla: item.talla || null,
         unidade: item.unidade || null,

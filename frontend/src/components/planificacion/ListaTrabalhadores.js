@@ -21,7 +21,7 @@ function ListaTrabalhadores({
   onTogglePresencia,
 }) {
   const [filtroTexto, setFiltroTexto] = useState('');
-  const [filtroEstado, setFiltroEstado] = useState('todos'); 
+  const [filtroEstado, setFiltroEstado] = useState('todos');
   // 'todos' | 'asignados' | 'nao_asignados' | 'presentes'
 
   // 1) Filtrado por estado (asignados / no / presentes)
@@ -139,9 +139,13 @@ function ListaTrabalhadores({
               const presente = trab.estado_asistencia === 'presente';
 
               return (
+                // FIX: se añadió la prop `trabalhador={trab}` para que
+                // useDraggable lo pase en data.current y DragOverlay
+                // pueda renderizar el visual correcto alineado con el cursor.
                 <DraggableTrabalhador
                   key={trab.id_trabalhador}
                   id={`trab-${trab.id_trabalhador}`}
+                  trabalhador={trab}
                 >
                   <Paper
                     variant="outlined"

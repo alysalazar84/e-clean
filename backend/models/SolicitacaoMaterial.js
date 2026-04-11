@@ -1,7 +1,6 @@
 // backend/models/SolicitacaoMaterial.js
 const { DataTypes } = require('sequelize');
 
-// Exporta una función que recibe la instancia de Sequelize
 module.exports = (sequelizeInstance) => {
   const SolicitacaoMaterial = sequelizeInstance.define('SolicitacaoMaterial', {
     id_solicitacao: {
@@ -42,6 +41,17 @@ module.exports = (sequelizeInstance) => {
       allowNull: false,
       defaultValue: 'Pendente',
       field: 'estado'
+    },
+    // FIX: campo id_viagem estava em falta no modelo.
+    // A rota POST /api/viagens tentava fazer UPDATE deste campo
+    // mas o Sequelize ignorava-o silenciosamente por não estar definido aqui,
+    // deixando as solicitações desvinculadas da viagem criada.
+    id_viagem: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
+      field: 'id_viagem',
+      comment: 'FK para viagens.id_viagem — associa a solicitação a uma viagem'
     },
     created_at: {
       type: DataTypes.DATE,

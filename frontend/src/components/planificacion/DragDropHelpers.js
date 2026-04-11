@@ -3,21 +3,28 @@ import React from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 
 // Wrapper para hacer un trabajador arrastrable
-export function DraggableTrabalhador({ id, children }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+// FIX: se eliminó el transform directo sobre el elemento.
+//      Ahora el elemento original se vuelve invisible (opacity:0) al arrastrar,
+//      y el visual flotante lo maneja <DragOverlay> en Calendario.js.
+//      Se añadió la prop `trabalhador` y se pasa en `data` para que
+//      DragOverlay sepa qué trabajador está siendo arrastrado.
+export function DraggableTrabalhador({ id, trabalhador, children }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: id,
+    data: { trabalhador }, // ← necesario para que handleDragStart lo lea
   });
 
-  const style = {
-    transform: transform
-      ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
-      : undefined,
-    opacity: isDragging ? 0.5 : 1,
-    cursor: isDragging ? 'grabbing' : 'grab',
-  };
-
   return (
-    <div ref={setNodeRef} style={style} {...listeners} {...attributes}>
+    <div
+      ref={setNodeRef}
+      style={{
+        opacity: isDragging ? 0 : 1,        // ← oculta el original, NO mover con transform
+        cursor: isDragging ? 'grabbing' : 'grab',
+        touchAction: 'none',                // ← necesario para soporte táctil
+      }}
+      {...listeners}
+      {...attributes}
+    >
       {children}
     </div>
   );
