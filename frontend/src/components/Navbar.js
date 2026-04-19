@@ -1,36 +1,34 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import AccountCircleIcon from '@mui/icons-material/AccountCircle';
-import MenuIcon from '@mui/icons-material/Menu';
+import AccountCircleIcon  from '@mui/icons-material/AccountCircle';
+import MenuIcon            from '@mui/icons-material/Menu';
+import WarningAmberIcon    from '@mui/icons-material/WarningAmber';
 import {
-  AppBar,
-  Toolbar,
-  Typography,
-  Button,
-  IconButton,
-  useMediaQuery,
-  useTheme,
-  Menu,
-  MenuItem,
-  Box,
+  AppBar, Toolbar, Typography, Button, IconButton,
+  useMediaQuery, useTheme, Menu, MenuItem, Box,
 } from '@mui/material';
 import logo from '../assets/logo.png';
 
+// ── Items de navegação ────────────────────────────────────────────────────────
+const NAV_ITEMS = [
+  { label: 'Home',          path: '/' },
+  { label: 'Trabalhadores', path: '/trabalhadores' },
+  { label: 'Materiais',     path: '/materiais' },
+  { label: 'Avarias',       path: '/avarias'},
+  { label: 'Calendário',    path: '/calendario' },
+];
+
 function Navbar() {
-  const theme = useTheme(); // <---- Añade esta línea para usar el tema
+  const theme    = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const [anchorEl, setAnchorEl] = useState(null);
   const isMenuOpen = Boolean(anchorEl);
 
-  const handleMobileMenuOpen = (event) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleMobileMenuClose = () => {
-    setAnchorEl(null);
-  };
+  const handleMobileMenuOpen  = (e) => setAnchorEl(e.currentTarget);
+  const handleMobileMenuClose = ()  => setAnchorEl(null);
 
   const menuId = 'primary-search-account-menu-mobile';
+
   const renderMobileMenu = (
     <Menu
       anchorEl={anchorEl}
@@ -41,38 +39,60 @@ function Navbar() {
       open={isMenuOpen}
       onClose={handleMobileMenuClose}
     >
-      <MenuItem component={Link} to="/" onClick={handleMobileMenuClose}>Estações</MenuItem>
-      <MenuItem component={Link} to="/trabalhadores" onClick={handleMobileMenuClose}>Trabalhadores</MenuItem>
-      <MenuItem component={Link} to="/materiais" onClick={handleMobileMenuClose}>Materiais</MenuItem>
-      <MenuItem component={Link} to="/averias" onClick={handleMobileMenuClose}>Avarias</MenuItem>
-      <MenuItem component={Link} to="/calendario" onClick={handleMobileMenuClose}>Calendário</MenuItem>
-      <MenuItem component={Link} to="/perfil" onClick={handleMobileMenuClose}>Perfil</MenuItem>
+      {NAV_ITEMS.map(item => (
+        <MenuItem
+          key={item.path}
+          component={Link}
+          to={item.path}
+          onClick={handleMobileMenuClose}
+        >
+          {item.icon && item.icon}
+          {item.label}
+        </MenuItem>
+      ))}
     </Menu>
   );
 
   return (
     <AppBar position="static">
-      <Toolbar sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.palette.primary.main }}> {/* Usa theme.palette.primary.main */}
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <IconButton
-            edge="start"
-            color="inherit"
-            aria-label="Página Inicial"
-            component={Link}
-            to="/"
-            sx={{ marginRight: 2 }}
-          >
-            <img src={logo} alt="Logotipo Esteticlean" style={{ height: 30 }} />
-          </IconButton>
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1, color: '#FFFFFF' }}>
-            Esteticlean
-          </Typography>
+      <Toolbar>
+        {/* Logo */}
+        <Box component={Link} to="/" sx={{ display: 'flex', alignItems: 'center', mr: 2, textDecoration: 'none' }}>
+          <img src={logo} alt="Logo" style={{ height: 40 }} />
         </Box>
-        {isMobile ? (
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+
+        {/* Título */}
+        <Typography variant="h6" component="div" sx={{ flexGrow: 1, color: 'inherit' }}>
+          E-Clean
+        </Typography>
+
+        {/* Desktop — botões de navegação */}
+        {!isMobile && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            {NAV_ITEMS.map(item => (
+              <Button
+                key={item.path}
+                color="inherit"
+                component={Link}
+                to={item.path}
+                startIcon={item.icon || undefined}
+                sx={{ textTransform: 'none' }}
+              >
+                {item.label}
+              </Button>
+            ))}
+            <IconButton color="inherit" size="large">
+              <AccountCircleIcon />
+            </IconButton>
+          </Box>
+        )}
+
+        {/* Mobile — hamburger */}
+        {isMobile && (
+          <>
             <IconButton
               size="large"
-              aria-label="Mostrar menu mobile"
+              aria-label="menu de navegação"
               aria-controls={menuId}
               aria-haspopup="true"
               onClick={handleMobileMenuOpen}
@@ -80,28 +100,10 @@ function Navbar() {
             >
               <MenuIcon />
             </IconButton>
-          </Box>
-        ) : (
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <Button color="inherit" component={Link} to="/trabalhadores" sx={{ mr: 2, color: '#FFFFFF' }}>
-              Trabalhadores
-            </Button>
-            <Button color="inherit" component={Link} to="/materiais" sx={{ mr: 2, color: '#FFFFFF' }}>
-              Materiais
-            </Button>
-            <Button color="inherit" component={Link} to="/averias" sx={{ mr: 2, color: '#FFFFFF' }}>
-              Avarias
-            </Button>
-            <Button color="inherit" component={Link} to="/calendario" sx={{ mr: 2, color: '#FFFFFF' }}>
-              Calendário
-            </Button>
-            <IconButton color="inherit" component={Link} to="/perfil" aria-label="Perfil">
-              <AccountCircleIcon sx={{ color: '#FFFFFF' }} />
-            </IconButton>
-          </Box>
+            {renderMobileMenu}
+          </>
         )}
       </Toolbar>
-      {renderMobileMenu}
     </AppBar>
   );
 }
